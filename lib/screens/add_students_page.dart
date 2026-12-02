@@ -11,70 +11,90 @@ class AddStudentsPage extends StatefulWidget {
 }
 
 class _AddStudentsPageState extends State<AddStudentsPage> {
-  
   final formKey = GlobalKey<FormState>();
-
 
   final TextEditingController nameController = TextEditingController();
   final TextEditingController idController = TextEditingController();
   final TextEditingController cgpaController = TextEditingController();
   final TextEditingController disController = TextEditingController();
-  
-  
-  
+
+  @override
+  void dispose() {
+    nameController.dispose();
+    idController.dispose();
+    cgpaController.dispose();
+    disController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _saveStudent() async {
+    if (!formKey.currentState!.validate()) return;
+
+    final studentModel = StudentModel(
+      id: int.tryParse(idController.text.trim()) ?? 0,
+      name: nameController.text.trim(),
+      department: disController.text.trim(),
+      cgpa: double.tryParse(cgpaController.text.trim()) ?? 0.0,
+    );
+
+    final provider =
+        Provider.of<StudentManagementProvider>(context, listen: false);
+    final success = await provider.addStudent(student: studentModel);
+
+    if (!mounted) return;
+
+    if (success) {
+      nameController.clear();
+      idController.clear();
+      cgpaController.clear();
+      disController.clear();
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Student saved to Firebase')),
+      );
+      Navigator.of(context).pop();
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Failed to save: ${provider.errorMessage ?? "Error"}'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final isLoading = context.watch<StudentManagementProvider>().isLoading;
+
     return Scaffold(
       appBar: AppBar(
-        title: Text("Add Student"),
+        title: const Text('Add Student'),
         backgroundColor: Colors.pink,
         foregroundColor: Colors.white,
       ),
-
       bottomNavigationBar: Container(
-        padding: EdgeInsets.all(20),
+        padding: const EdgeInsets.all(20),
         child: ElevatedButton(
           style: ElevatedButton.styleFrom(
-            padding: EdgeInsets.symmetric(horizontal: 20 , vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
             foregroundColor: Colors.white,
             backgroundColor: Colors.pink,
           ),
-          onPressed: (){
-            
-            if(formKey.currentState!.validate()){
-              StudentModel studentModel = StudentModel(
-              id: int.tryParse(idController.text) ?? 0000, 
-              name: nameController.text, 
-              department: disController.text, 
-              cgpa: double.tryParse(cgpaController.text) ?? 0.0
-              );
-
-              final studentManagementProvider = Provider.of<StudentManagementProvider>(context,listen: false);
-              studentManagementProvider.addStudent(student: studentModel);
-
-              nameController.clear();
-              idController.clear();
-              cgpaController.clear();
-              disController.clear();
-
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text("Your date was saved"))
-              );
-              Navigator.of(context).pop();
-
-
-            }
-            
-
-          
-
-
-
-          }, child: Text("Save Student")
-          ),
+          onPressed: isLoading ? null : _saveStudent,
+          child: isLoading
+              ? const SizedBox(
+                  height: 20,
+                  width: 20,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white,
+                  ),
+                )
+              : const Text('Save Student'),
+        ),
       ),
-
-      body: Padding(
+      body: SingleChildScrollView(
         padding: const EdgeInsets.all(20.0),
         child: Form(
           key: formKey,
@@ -84,84 +104,83 @@ class _AddStudentsPageState extends State<AddStudentsPage> {
                 controller: nameController,
                 textInputAction: TextInputAction.next,
                 decoration: InputDecoration(
-                  label: Text("Student Name"),
-                  prefixIcon: Icon(Icons.person, color: Colors.pink,),
+                  label: const Text('Student Name'),
+                  prefixIcon: const Icon(Icons.person, color: Colors.pink),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
                   ),
                 ),
-          
-                validator: (value){
-                  if(value == null ||  value.isEmpty )
-                  {
-                    return "Name is required";
+                validator: (value) {
+                  if (value == null || value.trim().isEmpty) {
+                    return 'Name is required';
+                  } else if (value.trim().length < 5) {
+                    return 'Name must be at least 5 letters';
                   }
-                  else if(value.length < 5)
-                  {
-                    return "Name must be at least 5 letters";
-                  }
-                  
                   return null;
                 },
-          
               ),
-          
-              const SizedBox(height: 10,),
+              const SizedBox(height: 10),
               TextFormField(
                 controller: idController,
                 textInputAction: TextInputAction.next,
                 keyboardType: TextInputType.number,
                 decoration: InputDecoration(
-                  label: Text("Student ID"),
-                  prefixIcon: Icon(Icons.person, color: Colors.pink,),
+                  label: const Text('Student ID'),
+                  prefixIcon: const Icon(Icons.badge, color: Colors.pink),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
                   ),
                 ),
-
-                validator: (value){
-
-                  if(idController.text.isEmpty  || int.tryParse(idController.text) == null )
-                  {
-                    return "Enter a valid id";
+                validator: (value) {
+                  final text = value?.trim() ?? '';
+                  if (text.isEmpty || int.tryParse(text) == null) {
+                    return 'Enter a valid id';
                   }
-                  if(idController.text.length > 7 || idController.text.length < 7)
-                  {
-                    return "Id must be 7 degites";
+                  if (text.length != 7) {
+                    return 'Id must be 7 digits';
                   }
                   return null;
                 },
-          
               ),
-          
-              const SizedBox(height: 10,),
+              const SizedBox(height: 10),
               TextFormField(
                 controller: cgpaController,
-                keyboardType: TextInputType.name,
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
                 textInputAction: TextInputAction.next,
                 decoration: InputDecoration(
-                  label: Text("Student CGPA"),
-                  prefixIcon: Icon(Icons.numbers, color: Colors.pink,),
+                  label: const Text('Student CGPA'),
+                  prefixIcon: const Icon(Icons.numbers, color: Colors.pink),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
                   ),
                 ),
-          
+                validator: (value) {
+                  final parsed = double.tryParse(value?.trim() ?? '');
+                  if (parsed == null || parsed < 0 || parsed > 4.0) {
+                    return 'Enter a valid CGPA (0.0 - 4.0)';
+                  }
+                  return null;
+                },
               ),
-          
-              const SizedBox(height: 10,),
+              const SizedBox(height: 10),
               TextFormField(
                 controller: disController,
                 keyboardType: TextInputType.multiline,
                 maxLines: 5,
                 decoration: InputDecoration(
-                  label: Text("Student Info"),
-                  prefixIcon: Icon(Icons.person, color: Colors.pink,),
+                  label: const Text('Student Department / Info'),
+                  prefixIcon: const Icon(Icons.school, color: Colors.pink),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
                   ),
                 ),
-          
+                validator: (value) {
+                  if (value == null || value.trim().isEmpty) {
+                    return 'Department / Info is required';
+                  }
+                  return null;
+                },
               ),
             ],
           ),

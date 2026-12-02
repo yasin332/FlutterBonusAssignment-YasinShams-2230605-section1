@@ -1,30 +1,43 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
-import 'package:flutter/material.dart';
+import 'package:aut_cse464_class_project/models/student_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:aut_cse464_class_project/main.dart';
-
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  group('StudentModel serialization', () {
+    test('toJson and fromJson preserve all fields', () {
+      final student = StudentModel(
+        docId: 'doc-123',
+        id: 2230605,
+        name: 'Yasin Shams',
+        department: 'CSE',
+        cgpa: 3.85,
+      );
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+      final json = student.toJson();
+      expect(json, {
+        'id': 2230605,
+        'name': 'Yasin Shams',
+        'department': 'CSE',
+        'cgpa': 3.85,
+      });
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+      final restored = StudentModel.fromJson(json, docId: 'doc-123');
+      expect(restored.docId, 'doc-123');
+      expect(restored.id, 2230605);
+      expect(restored.name, 'Yasin Shams');
+      expect(restored.department, 'CSE');
+      expect(restored.cgpa, 3.85);
+    });
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    test('fromJson handles int cgpa and string numeric inputs', () {
+      final restored = StudentModel.fromJson({
+        'id': '2230605',
+        'name': 'Test Student',
+        'department': 'EEE',
+        'cgpa': 4,
+      });
+
+      expect(restored.id, 2230605);
+      expect(restored.cgpa, 4.0);
+    });
   });
 }

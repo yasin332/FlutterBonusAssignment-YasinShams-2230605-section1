@@ -5,47 +5,35 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 class StudentListPage extends StatefulWidget {
-
-  const StudentListPage({super.key });
+  const StudentListPage({super.key});
 
   @override
   State<StudentListPage> createState() => _StudentListPageState();
 }
 
 class _StudentListPageState extends State<StudentListPage> {
- 
-  late var studentManagementProvider;
+  late StudentManagementProvider studentManagementProvider;
 
   @override
   void initState() {
-    studentManagementProvider = Provider.of<StudentManagementProvider>(context, listen: false);
+    studentManagementProvider =
+        Provider.of<StudentManagementProvider>(context, listen: false);
     super.initState();
 
-    WidgetsBinding.instance.addPostFrameCallback((value){
-
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      studentManagementProvider.fetchStudents();
     });
   }
 
-  @override
-  void didChangeDependencies() {
-    // TODO: implement didChangeDependencies
-    super.didChangeDependencies();
-  }
-
-  @override
-  void dispose() {
-    // TODO: implement dispose
-    super.dispose();
-  }
-
-
-  void addStudentInTheListAtTheTop(){
-
-    final st =StudentModel(id: 000000, name: "TEST USER", department: "IDK", cgpa: 0.00);
+  void addStudentInTheListAtTheTop() {
+    final st = StudentModel(
+      id: 1000000,
+      name: "TEST USER",
+      department: "CSE",
+      cgpa: 0.00,
+    );
     studentManagementProvider.addStudent(student: st);
-    setState(() {});
   }
-
 
   @override
   Widget build(BuildContext context) {
@@ -53,25 +41,29 @@ class _StudentListPageState extends State<StudentListPage> {
       appBar: AppBar(
         backgroundColor: Colors.pink,
         foregroundColor: Colors.white,
-        title: Text("Student List"),
+        title: const Text("Student List"),
       ),
-
       floatingActionButton: FloatingActionButton(
         onPressed: addStudentInTheListAtTheTop,
         backgroundColor: Colors.pink,
-        child: Icon(Icons.add , color: Colors.white,),
+        child: const Icon(Icons.add, color: Colors.white),
       ),
-
       body: Consumer<StudentManagementProvider>(
-        builder: (context,studentManagementProvider,_) {
+        builder: (context, studentManagementProvider, _) {
+          if (studentManagementProvider.isLoading &&
+              studentManagementProvider.studentList.isEmpty) {
+            return const Center(child: CircularProgressIndicator());
+          }
           return ListView.builder(
-            padding: EdgeInsets.all(10),
+            padding: const EdgeInsets.all(10),
             itemCount: studentManagementProvider.studentList.length,
             itemBuilder: (context, index) {
-              return StudentCard(student: studentManagementProvider.studentList[index]);
+              return StudentCard(
+                student: studentManagementProvider.studentList[index],
+              );
             },
           );
-        }
+        },
       ),
     );
   }

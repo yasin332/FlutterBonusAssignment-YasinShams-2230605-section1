@@ -1,0 +1,117 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // This security rules file assumes the following data structures:
+    //
+    // Collection: students
+    // Document ID: {studentId} (Firestore auto-generated ID or student ID string)
+    // Fields:
+    //   - id: int (required, 0 <= id <= 999999999) - Student ID (7-digit ID or 0 for test entries)
+    //   - name: string (required, 1..100 chars) - Student full name
+    //   - department: string (required, 0..500 chars) - Student department / info
+    //   - cgpa: number (required, 0.0 <= cgpa <= 4.0) - Student CGPA (int or float)
+    //   - createdAt: timestamp (optional) - Document creation timestamp
+    //   - updatedAt: timestamp (optional) - Document last-update timestamp
+    //
+    // Note on Authentication:
+    //   This university Flutter assignment app (CSE464) does not implement
+    //   Firebase Authentication. Per explicit assignment requirements,
+    //   unauthenticated read, create, update, and delete operations are scoped
+    //   strictly to the `students` collection with schema, type, range, and
+    //   size validation.
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the user is authenticated (available for future auth hardening)
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if user owns the resource (available for future user-scoped hardening)
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Verify UID hasn't been tampered with on create (for future auth hardening)
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == request.auth.uid;
+    }
+
+    // Ensure UID field is not modified on update (for future auth hardening)
+    function uidNotModified() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == resource.data.uid;
+    }
+
+    // Validate required fields exist
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Validate that the document contains only the allowed fields
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Validate string length bounds on a field
+    function validStringLength(field, minLen, maxLen) {
+      return request.resource.data[field] is string &&
+        request.resource.data[field].size() >= minLen &&
+        request.resource.data[field].size() <= maxLen;
+    }
+
+    // Validate optional timestamp field (if present, must be a timestamp)
+    function isValidOptionalTimestamp(field) {
+      return !(field in request.resource.data) ||
+        request.resource.data[field] is timestamp;
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    // Validate StudentModel document schema, types, ranges, and size bounds
+    function isValidStudent(data) {
+      return hasRequiredFields(['id', 'name', 'department', 'cgpa']) &&
+             hasOnlyAllowedFields(['id', 'name', 'department', 'cgpa', 'createdAt', 'updatedAt']) &&
+             data.id is int &&
+             data.id >= 0 &&
+             data.id <= 999999999 &&
+             validStringLength('name', 1, 100) &&
+             validStringLength('department', 0, 500) &&
+             data.cgpa is number &&
+             data.cgpa >= 0.0 &&
+             data.cgpa <= 4.0 &&
+             isValidOptionalTimestamp('createdAt') &&
+             isValidOptionalTimestamp('updatedAt');
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Students collection: unauthenticated CRUD scoped to valid StudentModel documents
+    match /students/{studentId} {
+      allow read: if true;
+      allow create: if isValidStudent(request.resource.data);
+      allow update: if isValidStudent(request.resource.data);
+      allow delete: if true;
+    }
+
+    // Default deny all other collections and subcollections
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
